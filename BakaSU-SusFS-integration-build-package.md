@@ -16,7 +16,7 @@ v2.3.0** 的完整过程，以及后续的更新/升级指南。
 | 项目 | 值 |
 |---|---|
 | Linux 内核 | 4.4.302（release：`4.4.302-perf-bakasu+`） |
-| BakaSU 子模块 | `e1682a28`（`v4.2.0-rc3-58-ge1682a28`，分支 `sync-susfs`，版本码 **35229**） |
+| BakaSU 子模块 | `d5e9e025`（`v4.2.0-rc3-81-gd5e9e025b`，分支 `main`，版本码 **35252**） |
 | Hook 模式 | **SuSFS Inline Hook**（`CONFIG_KSU_SUSFS=y`） |
 | SusFS | **v2.3.0**（4.4 专用补丁） |
 | 目标机型 | chiron（小米 MIX 2）、sagit（小米 6） |
@@ -28,24 +28,29 @@ v2.3.0** 的完整过程，以及后续的更新/升级指南。
 KSU_VERSION = 30000 + commit_count + 700
 ```
 
-`sync-susfs` 当前提交数 4529 → `30000 + 4529 + 700 = 35229`。
-必须 ≥ 34634（管理器/模块/sepolicy 兼容的最低要求），所以子模块**禁止浅克隆**。
+`main` 当前提交数 4552 → `30000 + 4552 + 700 = 35252`。
+必须 ≥ 34634（管理器/模块/sepolicy 兼容的最低要求），所以**编译前子模块必须有完整历史**
+（本地只做更新时可用浅克隆；CI 的 `build.yml` 会自动 unshallow）。
 
 ---
 
-## 1. 背景：为什么是 BakaSU 的 sync-susfs 分支
+## 1. 背景：分支选择（sync-susfs → main）
 
 ReSukiSU 已改名为 **BakaSU**（新仓库 `https://github.com/Baka-SU/BakaSU.git`）。
-改名后 BakaSU 有三个相关状态：
+迁移时 `main` 暂停了 SusFS 构建（`48fa4bb7 kernel: suspend susfs build`），本仓库
+因此临时跟踪 `sync-susfs` 分支。
 
-| 版本 | 说明 | SusFS 可用性 |
+2026-10-24 上游提交 `201884b4 kernel: use ksu_close_fd instead of close_fd in susfs backport`
+恢复了 `main` 的 SusFS 支持，随后 `sync-susfs` 分支被删除；现在 `main` 是唯一
+仍在维护的 SusFS 分支：
+
+| 分支 | 说明 | SusFS 可用性 |
 |---|---|---|
-| `main` 最新 HEAD | 2026-10-10 提交 `48fa4bb7 kernel: suspend susfs build` 在 `kernel/tools/susfs_compat.mk` 里**无条件 `$(error Please wait susfs update.)`** | ❌ 编译不过 |
-| `sync-susfs` 分支 | 官方 SusFS 同步分支；`e1682a28 kernel: sync for latest susfs`（含 selinux_hide 时间侧信道修复），`susfs_compat.mk` 无暂停错误 | ✅ 本次采用 |
-| 暂停前最后提交 `5b76b884` | `v4.2.0-rc3-51`，hook 检查与 ReSukiSU v4.2.0-rc1-80 完全一致 | ✅（保守回退选项） |
+| `main` 最新 HEAD | `d5e9e025`（`v4.2.0-rc3-81-gd5e9e025b`），`susfs_compat.mk` 无暂停错误 | ✅ 当前采用 |
+| `sync-susfs` | 已在上游删除（`git ls-remote --heads` 不再返回） | — |
+| `auto-hook` | 2026-08-07 的旧分支（仍用 `com.resukisu` 包名），不适用于本集成 | ❌ |
 
-> 结论：`main` 等 simonpunk 把 susfs4ksu 同步到最新 KernelSU 前无法编译 SusFS。
-> 本仓库跟踪 `sync-susfs` 分支；`update-bakasu.sh` / `update-bakasu.yml` 均以此为标准。
+> 结论：本仓库改回跟踪 `main`；`update-bakasu.sh` / `update-bakasu.yml` 均已同步。
 
 ---
 
@@ -82,19 +87,19 @@ ln -sfn ../BakaSU/kernel drivers/kernelsu
 
 最终为 `drivers/kernelsu -> ../BakaSU/kernel`（符号链接 `120000`，可提交进 git）。
 
-### 3.3 检出 sync-susfs 分支
+### 3.3 检出 main 分支
 
 ```sh
 git submodule update --init --recursive BakaSU
-git -C BakaSU fetch origin sync-susfs
-git -C BakaSU checkout -q origin/sync-susfs     # e1682a28
+git -C BakaSU fetch origin main
+git -C BakaSU checkout -q origin/main     # d5e9e025
 ```
 
 ### 3.4 版本码校验
 
 ```sh
-C=$(git -C BakaSU rev-list --count HEAD)   # 4529
-V=$((30000 + C + 700))                      # 35229
+C=$(git -C BakaSU rev-list --count HEAD)   # 4552
+V=$((30000 + C + 700))                      # 35252
 ```
 
 ---
@@ -192,7 +197,7 @@ ksu_handle_input_handle_event-> drivers/input/input.c
 同时要求**不存在**旧式 hook：`ksu_vfs_read_hook` / `ksu_input_hook` /
 `ksu_execveat_hook` / `ksu_init_rc_hook`。
 
-`susfs_compat.mk`（sync-susfs 分支无暂停错误）：
+`susfs_compat.mk`（main 已恢复 SusFS 构建，无暂停错误）：
 
 - 若 `security/selinux/hooks.c` 含 `ksu_selinux_hide_running` → 定义
   `KSU_COMPAT_HAS_SUSFS_FEATURE_SELINUX_HIDE`（本次内核侧不含，驱动回退为内部
@@ -223,7 +228,7 @@ CONFIG_KSU_SUSFS_SUS_MAP=y
 CONFIG_OVERLAY_FS=y
 ```
 
-（BakaSU sync-susfs 的 Kconfig 选项与旧版完全兼容，无增删。）
+（BakaSU main 的 Kconfig 选项与旧版完全兼容，无增删。）
 
 ### 5.2 改名清单
 
@@ -240,7 +245,8 @@ CONFIG_OVERLAY_FS=y
 | `build-resukisu.log` | `build-bakasu.log` |
 | `kernel.string=Chiron-ReSukiSU ... perf-resukisu` | `Chiron-BakaSU ... perf-bakasu` |
 
-`update-bakasu.sh` / `update-bakasu.yml` 的更新目标从 `main` 改为 **`sync-susfs`**。
+`update-bakasu.sh` / `update-bakasu.yml` 的更新目标为 **`main`**（迁移期间曾临时
+指向 `sync-susfs`，该分支已被上游删除）。
 
 ---
 
@@ -254,8 +260,8 @@ CONFIG_OVERLAY_FS=y
 编译日志 `build-bakasu.log` 中应出现：
 
 ```text
--- BakaSU version code: 35229
--- BakaSU version name: v4.2.0-rc3-e1682a28
+-- BakaSU version code: 35252
+-- BakaSU version name: v4.2.0-rc3-81-gd5e9e025b
 -- KERNEL_TYPE: Non-GKI
 -- BakaSU: using SuSFS Inline hook
 -- BakaSU/susfs_inline: ksu_handle_setresuid found
@@ -301,14 +307,15 @@ Actions 自动 unshallow BakaSU 子模块以保证版本码正确）。
 ### 8.1 例行更新（只更新 BakaSU 源码）
 
 ```sh
-./update-bakasu.sh          # 自动 fetch sync-susfs、提交子模块指针、rebase/编译
+./update-bakasu.sh          # 自动 fetch main、提交子模块指针、rebase/编译
 ```
 
 - 若 `git -C BakaSU diff --name-only OLD NEW -- kernel/` 有改动：**停止自动流程**，
   需要本地重新跑 `bash susfs/susfs_inline_hook_patches.sh` 并核对 hook 后重新编译。
-- BakaSU `main` 的 SusFS 构建仍处于**暂停**状态，不要切到 `main` 构建 SusFS。
-  若官方恢复（simonpunk 同步完成、移除 `susfs_compat.mk` 的 `$(error)`），
-  可再评估切回 `main`，届时可能需要把内核侧 SusFS 再升一版。
+- BakaSU `main` 已恢复 SusFS 构建（`201884b4`），`sync-susfs` 分支已被上游删除，
+  本仓库现在跟踪 `main`。
+- `main` 的内核代码仍声明“不兼容旧版 SusFS”；若日后 `kernel/` 再有大改，
+  需要按 8.2 重新同步内核侧 SusFS 补丁。
 
 ### 8.2 内核侧 SusFS 再升级（例如 2.3.0 → 2.4.x）
 
@@ -320,10 +327,10 @@ Actions 自动 unshallow BakaSU 子模块以保证版本码正确）。
 ## 9. 附：本次关键数据快照
 
 ```text
-BakaSU HEAD      e1682a2831142e68fa30bab97d5690cf90b75119  (sync-susfs)
-BakaSU describe  v4.2.0-rc3-58-ge1682a28
-BakaSU count     4529
-BakaSU version   35229
+BakaSU HEAD      d5e9e025b8b49155f8014684d64c91742b465f65  (main)
+BakaSU describe  v4.2.0-rc3-81-gd5e9e025b
+BakaSU count     4552
+BakaSU version   35252
 susfs_patch      f56740dc698186700f8178621981bc1430cf02ab898b3ffbd684b69380c4a407  (v2.3.00)
 inline_hook.sh   9afa89ee6474b80e2615096b926c1d8eef1cb7585f74130a375fbe6cf63d00f2  (2.3.00)
 SUSFS_VERSION    v2.3.0

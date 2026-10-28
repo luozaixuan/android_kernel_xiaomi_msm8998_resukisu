@@ -6,8 +6,9 @@ via SusFS inline hooks for this 4.4 kernel.
 
 ## Repo layout
 
-- `BakaSU/` - BakaSU git submodule (tracking the `sync-susfs` branch;
-  BakaSU `main` has SusFS builds suspended upstream)
+- `BakaSU/` - BakaSU git submodule (tracking the `main` branch; the old
+  `sync-susfs` branch was removed upstream after SusFS support returned to
+  `main`)
 - `drivers/kernelsu` - relative symlink to `BakaSU/kernel`
 - `arch/arm64/configs/bakasu.config` - BakaSU build config fragment
 - `fs/susfs.c`, `include/linux/susfs.h`, `include/linux/susfs_def.h` - SusFS
@@ -39,7 +40,7 @@ Or simply run `./build.sh`.
 
 ## One-click scripts
 
-- `./update-bakasu.sh` - update BakaSU to latest `sync-susfs`, commit, rebuild
+- `./update-bakasu.sh` - update BakaSU to latest `main`, commit, rebuild
   (and optionally repackage with `--ak3 DIR`)
 - `./build-bakasu.sh` - one-click build of `out/arch/arm64/boot/Image.gz-dtb`
   (checks toolchains, generates config, verifies BakaSU SusFS inline hooks)

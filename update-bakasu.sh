@@ -50,7 +50,7 @@ cd "$REPO_DIR"
 # ---------------------------------------------------------------------------
 # 1. Prepare submodule
 # ---------------------------------------------------------------------------
-if ! git submodule status "$SUBMODULE" >/dev/null 2>&1; then
+if [ "$(git -C "$SUBMODULE" rev-parse --show-toplevel 2>/dev/null || true)" != "$SUBMODULE" ]; then
     echo "[1/6] initializing BakaSU submodule"
     git submodule update --init --recursive BakaSU
 fi
@@ -66,9 +66,9 @@ OLD="$(git -C "$SUBMODULE" rev-parse HEAD)"
 # ---------------------------------------------------------------------------
 # 2. Fetch latest main
 # ---------------------------------------------------------------------------
-echo "[1/6] fetching BakaSU origin/sync-susfs"
-git -C "$SUBMODULE" fetch origin sync-susfs
-git -C "$SUBMODULE" checkout -q origin/sync-susfs
+echo "[1/6] fetching BakaSU origin/main"
+git -C "$SUBMODULE" fetch origin main
+git -C "$SUBMODULE" checkout -q origin/main
 NEW="$(git -C "$SUBMODULE" rev-parse HEAD)"
 
 if [ "$OLD" = "$NEW" ]; then

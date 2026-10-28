@@ -1,6 +1,6 @@
 name: Update BakaSU
 
-# 手动触发：自动把 BakaSU 子模块更新到最新 sync-susfs，提交并推送子模块指针。
+# 手动触发：自动把 BakaSU 子模块更新到最新 main，提交并推送子模块指针。
 # 编译和打包仍由原 build.yml 负责：
 #   - 本 workflow 推送用的 GITHUB_TOKEN 不会触发 push 事件，
 #     所以推送后显式调用一次 build.yml 的 workflow_dispatch 来编译打包。
@@ -59,13 +59,13 @@ jobs:
           git config user.name "luozaixuan"
           git config user.email "147116228+luozaixuan@users.noreply.github.com"
 
-      - name: Update BakaSU to latest sync-susfs
+      - name: Update BakaSU to latest main
         id: update
         run: |
           set -e
           OLD="$(git -C BakaSU rev-parse HEAD)"
-          git -C BakaSU fetch origin sync-susfs
-          git -C BakaSU checkout -q origin/sync-susfs
+          git -C BakaSU fetch origin main
+          git -C BakaSU checkout -q origin/main
           NEW="$(git -C BakaSU rev-parse HEAD)"
 
           echo "old=$OLD" >> "$GITHUB_OUTPUT"
